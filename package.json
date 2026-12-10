@@ -1,0 +1,20 @@
+{
+  "name": "flaky-test-playbook",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Six real causes of flaky end-to-end tests, each with a failing example, the root cause and the fix. Playwright + TypeScript.",
+  "scripts": {
+    "app": "node app/server.mjs",
+    "test": "playwright test --project=fixed",
+    "test:stress": "playwright test --project=fixed --repeat-each=20",
+    "test:flaky": "playwright test --project=flaky --repeat-each=10",
+    "flake:detect": "playwright test --project=flaky --repeat-each=10 --reporter=json > flaky-results.json; node scripts/flake-rate.mjs flaky-results.json",
+    "typecheck": "tsc --noEmit"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
+  }
+}

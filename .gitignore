@@ -1,0 +1,6 @@
+node_modules/
+test-results/
+playwright-report/
+flaky-results.json
+site/
+pw.local.config.ts

@@ -1,0 +1,78 @@
+name: Flaky Test Playbook
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  fixed-suite-stress:
+    name: Fixed suite x20 (must be 100% green, no retries)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --project=fixed --repeat-each=20
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: fixed-report, path: playwright-report, retention-days: 7 }
+
+  flake-detector:
+    name: Flaky examples x10 (expected to fail, measured)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Run flaky examples and measure pass rate
+        # These tests are broken on purpose. The job records how often each one fails.
+        run: |
+          npx playwright test --project=flaky --repeat-each=10 --reporter=json,html > flaky-results.json || true
+          node scripts/flake-rate.mjs flaky-results.json
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: flaky-report, path: playwright-report, retention-days: 7 }
+
+  publish:
+    name: Publish reports to GitHub Pages
+    needs: [fixed-suite-stress, flake-detector]
+    if: github.ref == 'refs/heads/main' && !cancelled()
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: fixed-report, path: site/fixed }
+      - uses: actions/download-artifact@v4
+        with: { name: flaky-report, path: site/flaky }
+      - name: Landing page
+        run: |
+          cat > site/index.html <<'HTML'
+          <!doctype html><html><head><meta charset="utf-8"><title>Flaky Test Playbook reports</title>
+          <style>body{font-family:system-ui;max-width:720px;margin:3rem auto;padding:0 1rem;line-height:1.5}
+          a.card{display:block;border:1px solid #ddd;border-radius:8px;padding:1rem;margin:1rem 0;text-decoration:none;color:inherit}
+          a.card:hover{border-color:#2ead33}</style></head><body>
+          <h1>Flaky Test Playbook: live reports</h1>
+          <p>Built by GitHub Actions on every push to <code>main</code>.</p>
+          <a class="card" href="fixed/"><h2>✅ Fixed suite</h2><p>Every test run 20 times in parallel with zero retries. All green.</p></a>
+          <a class="card" href="flaky/"><h2>❌ Flaky examples</h2><p>The original broken tests, run 10 times each, so you can see the intermittent failures and their traces.</p></a>
+          <p><a href="https://github.com/rajat96689/flaky-test-playbook">Source on GitHub</a></p>
+          </body></html>
+          HTML
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - id: deployment
+        uses: actions/deploy-pages@v4
