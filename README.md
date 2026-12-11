@@ -14,6 +14,8 @@ This repo reproduces **six real causes of flakiness** against a small demo app, 
 
 **Live reports:** https://rajat96689.github.io/flaky-test-playbook/
 
+**45-second demo video:** [docs/demo.mp4](docs/demo.mp4) (a real run, flaky vs fixed code, and the repeated-run proof)
+
 ## The six patterns
 
 | # | Flaky pattern | Why it fails | Fix |
